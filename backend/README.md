@@ -1,4 +1,4 @@
-# Naga IA - Agente Inteligente
+# Muzza Jazz - Agente Inteligente
 
 Sistema completo de chatbot com IA para automatizar conversações via WhatsApp e painel administrativo web.
 
@@ -36,8 +36,8 @@ OPENAI_API_KEY=sua_chave_openai_backup
 ```
 
 ### Credenciais de Login
-- **Email:** `nagaia@admin.com`
-- **Senha:** `nagaia@2025`
+- **Email:** `admin@muzza.com`
+- **Senha:** `muzza123`
 
 ## 📦 Deploy
 
@@ -56,7 +56,7 @@ OPENAI_API_KEY=sua_chave_openai_backup
 - **Cores principais:** #1790A7, #000000, #FFFFFF
 - **Design responsivo** para mobile e desktop
 - **Animações suaves** e interface moderna
-- **Logo personalizada** Naga IA
+- **Logo personalizada** Muzza Jazz
 
 ## 📱 Uso
 
@@ -74,4 +74,4 @@ OPENAI_API_KEY=sua_chave_openai_backup
 
 ---
 
-**© 2025 Naga IA - Todos os direitos reservados**
+**© 2025 Muzza Jazz - Todos os direitos reservados**

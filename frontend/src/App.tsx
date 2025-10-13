@@ -74,7 +74,7 @@ function App() {
         {/* Footer */}
         <div className="mt-8 text-center animate-fade-in-delay">
           <p className="text-gray-500 text-sm">
-            Santuário Vagafogo v1.0 - Desenvolvido com ❤️ para automatizar suas conversações
+            Muzza Jazz v1.0 - Desenvolvido com ❤️ para automatizar suas conversações
           </p>
         </div>
       </main>

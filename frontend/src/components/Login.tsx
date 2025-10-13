@@ -19,7 +19,7 @@ export default function Login({ onLogin }: Props) {
     await new Promise((res) => setTimeout(res, 600));
 
     // Troque por sua regra/API real!
-    if (email === "admin@vagafogo.com" && password === "vagafogo123") {
+    if (email === "admin@muzza.com" && password === "muzza123") {
       onLogin("token-fake");
     } else {
       setError("E-mail ou senha incorretos.");
@@ -33,10 +33,10 @@ export default function Login({ onLogin }: Props) {
         {/* Logo e Título */}
         <div className="text-center mb-8 animate-fade-in">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-white rounded-full shadow-lg mb-4 animate-bounce-slow overflow-hidden">
-            <img src="/Naga.png" alt="Santuário Vagafogo" className="w-16 h-16 object-contain" />
+            <img src="/Naga.png" alt="Muzza Jazz" className="w-16 h-16 object-contain" />
           </div>
           <h1 className="text-4xl font-bold text-white mb-2 tracking-tight">
-            Santuário Vagafogo
+            Muzza Jazz
           </h1>
           <p className="text-white/80 text-lg">
             Painel Administrativo
@@ -108,7 +108,7 @@ export default function Login({ onLogin }: Props) {
         {/* Footer */}
         <div className="text-center mt-8 animate-fade-in-delay">
           <p className="text-white/60 text-sm">
-            © 2025 Santuário Vagafogo - Todos os direitos reservados
+            © 2025 Muzza Jazz - Todos os direitos reservados
           </p>
         </div>
       </div>
