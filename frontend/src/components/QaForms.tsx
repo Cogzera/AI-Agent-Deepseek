@@ -14,7 +14,7 @@ export default function QaForm({ onAdd }: Props) {
   const [reloading, setReloading] = useState(false);
 
   // Backend principal (Python)
-  const apiUrl = import.meta.env.VITE_API_URL || "https://back-production-2d8f.up.railway.app";
+  const apiUrl = import.meta.env.VITE_API_URL || "https://agente-production-257f.up.railway.app";
   // URL do seu bot Node.js (ajuste se for diferente)
   const botUrl = import.meta.env.VITE_BOT_API_URL || "https://bot-production-5e99.up.railway.app/api/reload";
 

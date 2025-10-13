@@ -11,6 +11,7 @@ export default function ChatTesteAgente() {
   const [erro, setErro] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const chatRef = useRef<HTMLDivElement>(null);
+  const apiUrl = import.meta.env.VITE_API_URL || "https://agente-production-257f.up.railway.app";
 
   // Scroll automático ao adicionar novas mensagens
   useEffect(() => {
@@ -31,7 +32,6 @@ export default function ChatTesteAgente() {
     setErro(null);
 
     try {
-      const apiUrl = "https://back-production-2d8f.up.railway.app";
       const res = await fetch(`${apiUrl}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

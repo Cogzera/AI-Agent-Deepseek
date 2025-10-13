@@ -73,7 +73,7 @@ client.on('disconnected', (reason) => {
 client.on('message', async msg => {
   if (!msg.fromMe && msg.body) {
     try {
-      const backendUrl = process.env.BACKEND_URL || 'https://back-production-2d8f.up.railway.app';
+      const backendUrl = process.env.BACKEND_URL || 'https://agente-production-257f.up.railway.app';
       console.log(`Enviando para: ${backendUrl}/ask`);
       console.log(`Pergunta: ${msg.body}`);
       
@@ -150,4 +150,3 @@ app.listen(PORT, () => {
   console.log('API WhatsApp ouvindo na porta ' + PORT);
   client.initialize();
 });
-
