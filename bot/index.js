@@ -1,4 +1,4 @@
-﻿const { Client, LocalAuth } = require('whatsapp-web.js');
+const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcodeTerminal = require('qrcode-terminal');
 const qrcodeImage = require('qrcode');
 const express = require('express');
@@ -12,6 +12,7 @@ app.use(express.json());
 
 const QR_EXPIRATION_MS = 2 * 60 * 1000;
 const INIT_RETRY_DELAY_MS = 5000;
+const MAX_EVENTS = 100;
 
 let client;
 let qrCodeBase64 = '';
@@ -19,6 +20,28 @@ let qrGeneratedAt = 0;
 let connected = false;
 let initializing = false;
 let restartTimeout = null;
+const events = [];
+
+const pushEvent = (type, message, meta) => {
+  const entry = { type, message, time: Date.now() };
+  if (meta && Object.keys(meta).length > 0) {
+    entry.meta = meta;
+  }
+  events.push(entry);
+  if (events.length > MAX_EVENTS) {
+    events.shift();
+  }
+
+  const prefix = `[${new Date(entry.time).toISOString()}][${type.toUpperCase()}]`;
+  const detail = entry.meta && entry.meta.error ? ` :: ${entry.meta.error}` : '';
+  if (type === 'error') {
+    console.error(prefix, message, detail);
+  } else if (type === 'warn') {
+    console.warn(prefix, message);
+  } else {
+    console.log(prefix, message);
+  }
+};
 
 const createClient = () =>
   new Client({
@@ -38,6 +61,7 @@ const clearRestartTimeout = () => {
 
 const scheduleRestart = (delay = INIT_RETRY_DELAY_MS) => {
   clearRestartTimeout();
+  pushEvent('warn', 'Agendando reinicio do cliente', { delayMs: delay });
   restartTimeout = setTimeout(() => {
     initializing = false;
     startClient();
@@ -50,11 +74,13 @@ const startClient = () => {
   }
 
   initializing = true;
-  console.log('Inicializando cliente WhatsApp...');
+  pushEvent('info', 'Inicializando cliente WhatsApp...');
 
   client.initialize().catch((error) => {
     initializing = false;
-    console.error('Erro ao inicializar WhatsApp:', error?.message || error);
+    pushEvent('error', 'Erro ao inicializar WhatsApp', {
+      error: error?.message || String(error)
+    });
     scheduleRestart();
   });
 };
@@ -64,7 +90,9 @@ client = createClient();
 client.on('qr', (qr) => {
   qrcodeImage.toDataURL(qr, (err, url) => {
     if (err) {
-      console.error('Erro ao gerar QR base64:', err?.message || err);
+      pushEvent('error', 'Erro ao gerar QR base64', {
+        error: err?.message || String(err)
+      });
       return;
     }
 
@@ -72,7 +100,7 @@ client.on('qr', (qr) => {
     qrGeneratedAt = Date.now();
     connected = false;
     initializing = false;
-    console.log('Novo QR code disponivel. Aguarde a leitura no WhatsApp.');
+    pushEvent('qr', 'Novo QR code gerado', { expiresInMs: QR_EXPIRATION_MS });
   });
 
   qrcodeTerminal.generate(qr, { small: true });
@@ -83,7 +111,7 @@ client.on('ready', () => {
   qrCodeBase64 = '';
   qrGeneratedAt = 0;
   initializing = false;
-  console.log('WhatsApp conectado!');
+  pushEvent('info', 'WhatsApp conectado');
 });
 
 client.on('authenticated', () => {
@@ -91,7 +119,7 @@ client.on('authenticated', () => {
   qrCodeBase64 = '';
   qrGeneratedAt = 0;
   initializing = false;
-  console.log('Sessao autenticada com sucesso.');
+  pushEvent('info', 'Sessao autenticada com sucesso');
 });
 
 client.on('auth_failure', (message) => {
@@ -99,7 +127,7 @@ client.on('auth_failure', (message) => {
   qrCodeBase64 = '';
   qrGeneratedAt = 0;
   initializing = false;
-  console.error('Falha de autenticacao:', message);
+  pushEvent('error', 'Falha de autenticacao', { message });
   scheduleRestart();
 });
 
@@ -108,16 +136,8 @@ client.on('disconnected', (reason) => {
   qrCodeBase64 = '';
   qrGeneratedAt = 0;
   initializing = false;
-  console.warn('WhatsApp desconectado:', reason);
+  pushEvent('warn', 'WhatsApp desconectado', { reason });
   scheduleRestart();
-});
-
-client.on('loading_screen', (percent, message) => {
-  console.log('Carregando WhatsApp:', percent, message);
-});
-
-client.on('change_state', (state) => {
-  console.log('Estado do WhatsApp:', state);
 });
 
 client.on('message', async (msg) => {
@@ -132,8 +152,10 @@ client.on('message', async (msg) => {
       ? rawBackendUrl
       : `https://${rawBackendUrl}`;
 
-    console.log(`Enviando pergunta para ${backendUrl}/ask`);
-    console.log(`Pergunta recebida: ${msg.body}`);
+    pushEvent('info', 'Encaminhando pergunta para backend', {
+      to: backendUrl,
+      from: msg.from
+    });
 
     const response = await axios.post(`${backendUrl}/ask`, {
       pergunta: msg.body,
@@ -143,13 +165,15 @@ client.on('message', async (msg) => {
     const resposta = response.data?.resposta;
     if (resposta) {
       await msg.reply(resposta);
-      console.log('Resposta enviada com sucesso.');
+      pushEvent('info', 'Resposta enviada para contato', { to: msg.from });
     } else {
       await msg.reply('Desculpe, nao encontrei uma resposta para isso.');
-      console.warn('Resposta vazia recebida do backend.');
+      pushEvent('warn', 'Resposta vazia recebida do backend', { to: msg.from });
     }
   } catch (error) {
-    console.error('Erro ao buscar resposta:', error?.response?.data || error.message);
+    pushEvent('error', 'Erro ao buscar resposta', {
+      error: error?.response?.data || error?.message || String(error)
+    });
     await msg.reply('Desculpe, ocorreu um erro ao buscar a resposta.');
   }
 });
@@ -159,7 +183,8 @@ app.get('/api/whatsapp/status', (req, res) => {
     connected,
     initializing,
     hasQr: Boolean(qrCodeBase64),
-    qrGeneratedAt
+    qrGeneratedAt,
+    recentEvents: events.slice(-10)
   });
 });
 
@@ -174,6 +199,7 @@ app.get('/api/whatsapp/qrcode', (req, res) => {
   if (qrExpired) {
     qrCodeBase64 = '';
     qrGeneratedAt = 0;
+    pushEvent('info', 'QR code expirado, solicitando novo');
     startClient();
     return res.status(202).json({ message: 'Gerando novo QR code, aguarde...' });
   }
@@ -183,6 +209,14 @@ app.get('/api/whatsapp/qrcode', (req, res) => {
   }
 
   return res.json({ qrCode: qrCodeBase64, generatedAt: qrGeneratedAt });
+});
+
+app.get('/api/whatsapp/events', (req, res) => {
+  const sinceParam = parseInt(req.query.since, 10);
+  if (!Number.isNaN(sinceParam)) {
+    return res.json({ events: events.filter((entry) => entry.time > sinceParam) });
+  }
+  res.json({ events });
 });
 
 app.post('/api/whatsapp/logout', async (req, res) => {
@@ -196,18 +230,20 @@ app.post('/api/whatsapp/logout', async (req, res) => {
     qrCodeBase64 = '';
     qrGeneratedAt = 0;
     initializing = false;
+    pushEvent('warn', 'Logout executado, gerando novo QR em instantes');
     scheduleRestart(1000);
 
-    console.log('Logout executado. Um novo QR sera gerado em instantes.');
     return res.json({ ok: true });
   } catch (error) {
-    console.error('Erro no logout:', error?.message || error);
+    pushEvent('error', 'Erro no logout', {
+      error: error?.message || String(error)
+    });
     return res.status(500).json({ ok: false, error: error?.message || String(error) });
   }
 });
 
 const PORT = process.env.PORT || 8001;
 app.listen(PORT, () => {
-  console.log(`API WhatsApp ouvindo na porta ${PORT}`);
+  pushEvent('info', `API WhatsApp ouvindo na porta ${PORT}`);
   startClient();
 });

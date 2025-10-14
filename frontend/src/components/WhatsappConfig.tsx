@@ -1,157 +1,349 @@
-﻿import { useEffect, useState } from "react";
-import { FaCheckCircle, FaQrcode, FaPlug, FaUnlink } from "react-icons/fa";
+import { useEffect, useRef, useState } from "react";
+import { FaCheckCircle, FaPlug, FaQrcode, FaUnlink } from "react-icons/fa";
 
 type Status = "loading" | "connected" | "disconnected" | "connecting";
 
+type EventEntry = {
+  time: number;
+  type: string;
+  message: string;
+  meta?: Record<string, unknown>;
+};
+
+const MAX_LOCAL_EVENTS = 50;
+
+const statusCopy: Record<Status, { label: string; helper: string }> = {
+  connected: {
+    label: "Conectado",
+    helper: "Bot respondendo normalmente"
+  },
+  connecting: {
+    label: "Gerando QR code",
+    helper: "Aguarde o aplicativo ler o codigo"
+  },
+  loading: {
+    label: "Carregando",
+    helper: "Verificando estado do cliente"
+  },
+  disconnected: {
+    label: "Desconectado",
+    helper: "Clique em conectar para gerar um novo QR code"
+  }
+};
+
+const formatClock = (value: number) =>
+  new Date(value).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  });
+
+const resolveMeta = (entry: EventEntry): string | null => {
+  if (!entry.meta) {
+    return null;
+  }
+
+  if (typeof entry.meta.error === "string") {
+    return entry.meta.error;
+  }
+
+  if (typeof entry.meta.reason === "string") {
+    return entry.meta.reason;
+  }
+
+  if (typeof entry.meta.message === "string") {
+    return entry.meta.message;
+  }
+
+  return null;
+};
+
 export default function WhatsappConfig() {
   const [status, setStatus] = useState<Status>("loading");
+  const [initializing, setInitializing] = useState(false);
+  const [hasQr, setHasQr] = useState(false);
   const [qrCode, setQrCode] = useState<string | null>(null);
-  const [msg, setMsg] = useState("");
   const [showQr, setShowQr] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [events, setEvents] = useState<EventEntry[]>([]);
 
-  const botApiUrl = import.meta.env.VITE_BOT_API_URL || "https://bot-muzza-production-85df.up.railway.app";
+  const lastEventRef = useRef<number | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Checa status do WhatsApp
-  const checkStatus = async () => {
-    setStatus("loading");
-    setQrCode(null);
+  const botApiUrl =
+    import.meta.env.VITE_BOT_API_URL || "https://bot-muzza-production-85df.up.railway.app";
+
+  const mergeEvents = (incoming: EventEntry[], append = true) => {
+    if (!Array.isArray(incoming) || incoming.length === 0) {
+      if (!append) {
+        setEvents([]);
+        lastEventRef.current = null;
+      }
+      return;
+    }
+
+    let merged: EventEntry[] = [];
+
+    setEvents((prev) => {
+      const base = append ? prev.slice() : [];
+      const map = new Map<string, EventEntry>();
+
+      [...base, ...incoming].forEach((entry) => {
+        if (!entry || typeof entry.time !== "number") {
+          return;
+        }
+        const key = `${entry.time}-${entry.message}`;
+        map.set(key, entry);
+      });
+
+      merged = Array.from(map.values()).sort((a, b) => a.time - b.time);
+      if (merged.length > MAX_LOCAL_EVENTS) {
+        merged.splice(0, merged.length - MAX_LOCAL_EVENTS);
+      }
+
+      return merged;
+    });
+
+    if (merged.length) {
+      lastEventRef.current = merged[merged.length - 1].time;
+    }
+  };
+
+  const loadStatus = async (showLoader = false) => {
+    if (showLoader) {
+      setStatus("loading");
+    }
+
     try {
       const resp = await fetch(`${botApiUrl}/api/whatsapp/status`);
       const data = await resp.json();
-      setStatus(data.connected ? "connected" : "disconnected");
-    } catch {
-      setStatus("disconnected");
+
+      const next: Status = data.connected
+        ? "connected"
+        : data.initializing || data.hasQr
+        ? "connecting"
+        : "disconnected";
+
+      setStatus(next);
+      setInitializing(Boolean(data.initializing));
+      setHasQr(Boolean(data.hasQr));
+
+      if (Array.isArray(data.recentEvents) && data.recentEvents.length) {
+        mergeEvents(data.recentEvents, true);
+      }
+    } catch (error) {
+      if (!showLoader) {
+        setStatus("disconnected");
+      }
+    }
+  };
+
+  const loadEvents = async (append: boolean) => {
+    try {
+      const since = append && lastEventRef.current ? `?since=${lastEventRef.current}` : "";
+      const resp = await fetch(`${botApiUrl}/api/whatsapp/events${since}`);
+      const data = await resp.json();
+      const incoming = Array.isArray(data.events) ? data.events : [];
+
+      if (!incoming.length) {
+        if (!append) {
+          mergeEvents([], false);
+        }
+        return;
+      }
+
+      mergeEvents(incoming, append);
+    } catch (error) {
+      // Ignorar erros pontuais de polling
     }
   };
 
   useEffect(() => {
-    checkStatus();
-    // Polling para atualizar status (mais frequente quando conectando)
-    const interval = setInterval(checkStatus, status === "connecting" ? 3000 : 8000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line
+    loadStatus(true);
+    loadEvents(false);
+
+    pollRef.current = setInterval(() => {
+      loadStatus();
+      loadEvents(true);
+    }, 5000);
+
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Buscar QR code e exibir modal
   const connectWhatsapp = async () => {
     setShowQr(true);
+    setFeedback("");
     setStatus("connecting");
-    setMsg("");
-    
-    // Polling para buscar QR code
+
     const fetchQrCode = async () => {
       try {
         const resp = await fetch(`${botApiUrl}/api/whatsapp/qrcode`);
-        if (resp.ok) {
-          const data = await resp.json();
+        const data = await resp.json();
+
+        if (data.qrCode) {
           setQrCode(data.qrCode);
+          setFeedback("Escaneie o codigo no aplicativo em ate dois minutos.");
+          loadEvents(true);
           return true;
-        } else {
-          return false;
         }
-      } catch {
+
+        if (data.message) {
+          setFeedback(String(data.message));
+        }
+        return false;
+      } catch (error) {
+        setFeedback("Falha ao solicitar QR code. Tente novamente.");
         return false;
       }
     };
-    
-    // Tenta buscar QR code imediatamente
+
     const success = await fetchQrCode();
-    if (!success) {
-      setMsg("Gerando QR Code, aguarde...");
-      
-      // Polling a cada 2 segundos por atÃ© 30 segundos
-      let attempts = 0;
-      const maxAttempts = 15;
-      
-      const interval = setInterval(async () => {
-        attempts++;
-        const success = await fetchQrCode();
-        
-        if (success) {
-          clearInterval(interval);
-          setMsg("");
-        } else if (attempts >= maxAttempts) {
-          clearInterval(interval);
-          setMsg("Timeout: QR Code nÃ£o foi gerado. Tente novamente.");
-          setQrCode(null);
-        }
-      }, 2000);
+    if (success) {
+      return;
+    }
+
+    let attempts = 0;
+    const maxAttempts = 15;
+    const interval = setInterval(async () => {
+      attempts += 1;
+      const done = await fetchQrCode();
+      if (done) {
+        clearInterval(interval);
+      } else if (attempts >= maxAttempts) {
+        clearInterval(interval);
+        setFeedback("Timeout ao gerar QR code. Toque em conectar novamente.");
+        setQrCode(null);
+      }
+    }, 2000);
+  };
+
+  const disconnect = async () => {
+    setFeedback("");
+    setStatus("loading");
+    try {
+      const resp = await fetch(`${botApiUrl}/api/whatsapp/logout`, { method: "POST" });
+      if (resp.ok) {
+        setFeedback("Sessao desconectada. Um novo QR sera gerado em instantes.");
+        setStatus("disconnected");
+        setQrCode(null);
+        setShowQr(false);
+        loadEvents(true);
+      } else {
+        setFeedback("Nao foi possivel desconectar.");
+      }
+    } catch (error) {
+      setFeedback("Erro ao desconectar. Verifique a conexao.");
     }
   };
 
-  // Desconectar WhatsApp
-  const disconnect = async () => {
-    setMsg("");
-    setStatus("loading");
-    const resp = await fetch(`${botApiUrl}/api/whatsapp/logout`, { method: "POST" });
-    if (resp.ok) {
-      setMsg("Desconectado com sucesso.");
-      setStatus("disconnected");
-      setQrCode(null);
-      setShowQr(false);
-    } else {
-      setMsg("Erro ao desconectar.");
-    }
-  };
+  const statusDetail = statusCopy[status];
+  const statusIcon =
+    status === "connected" ? (
+      <FaCheckCircle className="text-green-500" />
+    ) : status === "connecting" ? (
+      <FaQrcode className="text-yellow-500" />
+    ) : status === "loading" ? (
+      <FaPlug className="text-slate-500" />
+    ) : (
+      <FaUnlink className="text-red-500" />
+    );
 
   return (
-    <div className="w-full max-w-md mx-auto mt-8 bg-white p-6 rounded-xl shadow-lg flex flex-col items-center gap-4">
-      <h2 className="text-2xl font-bold mb-2 text-blue-900">Integração WhatsApp</h2>
-      <div className="flex items-center gap-2 mb-2">
-        {status === "connected" && <FaCheckCircle className="text-green-600" />}
-        {status === "connecting" && <FaQrcode className="text-yellow-500 animate-pulse" />}
-        {status === "disconnected" && <FaUnlink className="text-red-600" />}
-        <span className={`font-semibold text-lg ${status === "connected" ? "text-green-700" : "text-red-700"}`}>
-          {status === "connected" ? "Conectado" : status === "connecting" ? "Aguardando conexão..." : "Desconectado"}
-        </span>
+    <div className="section-card mx-auto mt-6 flex w-full max-w-3xl flex-col gap-6">
+      <div>
+        <h2 className="section-title">WhatsApp oficial</h2>
+        <p className="section-subtitle">
+          Monitore a sessao, gere novos QR codes e acompanhe os eventos em tempo real.
+        </p>
       </div>
 
-      {status === "connected" && (
-        <button
-          className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 font-semibold transition"
-          onClick={disconnect}
-        >
-          <FaUnlink /> Desconectar WhatsApp
-        </button>
+      <div className="status-panel">
+        <div className="status-icon">{statusIcon}</div>
+        <div>
+          <div className="status-title">{statusDetail.label}</div>
+          <div className="status-helper">{statusDetail.helper}</div>
+        </div>
+      </div>
+
+      {hasQr && status !== "connected" && (
+        <div className="status-hint">
+          QR code ativo no servidor. Clique em "Conectar ao WhatsApp" para exibir e escanear.
+        </div>
       )}
 
-      {(status === "disconnected" || status === "loading") && (
-        <button
-          className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 font-semibold transition"
-          onClick={connectWhatsapp}
-        >
-          <FaPlug /> Conectar WhatsApp
+      <div className="flex flex-col gap-3 sm:flex-row">
+        {status === "connected" ? (
+          <button className="btn-outline flex-1" onClick={disconnect}>
+            <FaUnlink /> Desconectar
+          </button>
+        ) : (
+          <button className="btn-accent flex-1" onClick={connectWhatsapp}>
+            <FaPlug /> Conectar ao WhatsApp
+          </button>
+        )}
+        <button className="btn-ghost sm:min-w-[140px]" onClick={() => loadStatus()}>
+          Atualizar status
         </button>
-      )}
+      </div>
 
-      {/* QR Code modal/box */}
+      {feedback && <div className="status-badge">{feedback}</div>}
+
+      <div className="log-panel">
+        <div className="log-header">
+          <h3>Eventos recentes</h3>
+          <span>{initializing ? "gerando QR..." : "atualizacao automatica"}</span>
+        </div>
+        <div className="log-body">
+          {events.length === 0 ? (
+            <p className="log-empty">Nenhum evento registrado ate agora.</p>
+          ) : (
+            events
+              .slice()
+              .reverse()
+              .map((entry) => {
+                const details = resolveMeta(entry);
+                return (
+                  <div
+                    key={`${entry.time}-${entry.message}`}
+                    className={`log-item log-${entry.type}`}
+                  >
+                    <span className="log-time">{formatClock(entry.time)}</span>
+                    <span className="log-message">
+                      {entry.message}
+                      {details ? <span className="log-meta"> � {details}</span> : null}
+                    </span>
+                  </div>
+                );
+              })
+          )}
+        </div>
+      </div>
+
       {showQr && qrCode && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black/30 z-50">
-          <div className="bg-white rounded-xl shadow-xl p-6 flex flex-col items-center gap-3 relative">
+        <div className="qr-overlay" role="dialog" aria-modal="true">
+          <div className="qr-modal">
             <button
-              className="absolute top-2 right-3 text-xl text-gray-400 hover:text-red-600"
+              className="qr-close"
               onClick={() => setShowQr(false)}
               aria-label="Fechar"
             >
-              Ã—
+              x
             </button>
-            <FaQrcode className="text-4xl text-blue-700 mb-2" />
-            <p className="mb-2 text-center text-blue-900 font-semibold">
-              Escaneie o QR Code abaixo com o WhatsApp para conectar:
-            </p>
-            <img
-              src={qrCode}
-              alt="QR Code do WhatsApp"
-              className="my-2 border rounded-xl shadow-md w-56 h-56 object-contain"
-            />
-            <span className="text-sm text-gray-600 text-center">
-              Abra o WhatsApp &gt; Menu &gt; Aparelhos conectados &gt; Conectar um aparelho
+            <FaQrcode className="qr-icon" />
+            <p className="qr-title">Escaneie o QR code com o aplicativo WhatsApp</p>
+            <img src={qrCode} alt="QR code do WhatsApp" className="qr-image" />
+            <span className="qr-help">
+              App &gt; Menu &gt; Aparelhos conectados &gt; Conectar aparelho
             </span>
           </div>
         </div>
       )}
-
-      {msg && <div className="text-blue-800 font-semibold text-center">{msg}</div>}
     </div>
   );
 }
