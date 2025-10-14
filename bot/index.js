@@ -73,7 +73,8 @@ client.on('disconnected', (reason) => {
 client.on('message', async msg => {
   if (!msg.fromMe && msg.body) {
     try {
-      const backendUrl = process.env.BACKEND_URL || 'https://agente-production-257f.up.railway.app';
+      const rawBackendUrl = process.env.BACKEND_URL || 'https://agente-production-257f.up.railway.app';
+      const backendUrl = rawBackendUrl.startsWith('http') ? rawBackendUrl : `https://${rawBackendUrl}`;
       console.log(`Enviando para: ${backendUrl}/ask`);
       console.log(`Pergunta: ${msg.body}`);
       
