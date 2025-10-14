@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+﻿@import 'tailwindcss';
 
 /* Estilos globais do Naga Bot */
 * {
@@ -31,7 +31,7 @@ body {
   background: linear-gradient(135deg, #1790A7, #1790A7);
 }
 
-/* Animações globais */
+/* AnimaÃ§Ãµes globais */
 @keyframes pulse-glow {
   0%, 100% {
     box-shadow: 0 0 0 0 rgba(23, 144, 167, 0.4);
@@ -62,7 +62,7 @@ body {
   }
 }
 
-/* Classes utilitárias */
+/* Classes utilitÃ¡rias */
 .animate-pulse-glow {
   animation: pulse-glow 2s infinite;
 }
@@ -127,7 +127,7 @@ body {
   }
 }
 
-/* Transições suaves para elementos interativos */
+/* TransiÃ§Ãµes suaves para elementos interativos */
 .smooth-transition {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }

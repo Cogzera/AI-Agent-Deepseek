@@ -40,31 +40,31 @@ function App() {
   const getTabDescription = () => {
     switch (tab) {
       case "whatsapp": return "Configure a integração com WhatsApp";
-      case "prompt": return "Defina o comportamento e personalidade do assistente";
+      case "prompt": return "Ajuste a voz e os limites do assistente em minutos.";
       case "agente": return "Teste as conversações do seu bot";
-      default: return "Bem-vindo ao painel administrativo";
+      default: return "Painel do Muzza Jazz para administrar o agente.";
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100">
+    <div className="app-shell">
       {/* Navbar lateral */}
       <Navbar onLogout={handleLogout} tab={tab} onTabChange={setTab} />
       
       {/* Conteúdo principal */}
-      <main className="md:ml-72 py-6 px-4 min-h-screen">
+      <main className="md:ml-72 py-6 px-4 min-h-screen content-gradient">
         {/* Header da página */}
         <div className="mb-8 animate-fade-in">
           <div className="flex items-center gap-4 mb-2">
-            <div className="w-1 h-8 bg-gradient-to-b from-[#1790A7] to-[#1790A7]/60 rounded-full"></div>
-            <h1 className="text-3xl font-bold text-gray-900">{getTabTitle()}</h1>
+            <div className="w-1 h-8 bg-accent-gradient rounded-full"></div>
+            <h1 className="text-3xl font-semibold text-slate-900">{getTabTitle()}</h1>
           </div>
-          <p className="text-gray-600 ml-8">{getTabDescription()}</p>
+          <p className="text-slate-600 ml-8 max-w-2xl">{getTabDescription()}</p>
         </div>
 
         {/* Container do conteúdo */}
         <div className="flex-1 animate-slide-up">
-          <div className="bg-white/80 backdrop-blur-sm rounded-3xl shadow-xl border border-gray-200/50 p-6 md:p-8 min-h-[600px] transition-all duration-300 hover:shadow-2xl">
+          <div className="surface-panel p-6 md:p-8 min-h-[600px] transition-all duration-300 hover:shadow-xl">
             {tab === "whatsapp" && <WhatsappConfig />}
             {tab === "prompt" && <PromptConfig />}
             {tab === "agente" && <ChatTesteAgente />}
@@ -74,7 +74,7 @@ function App() {
         {/* Footer */}
         <div className="mt-8 text-center animate-fade-in-delay">
           <p className="text-gray-500 text-sm">
-            Muzza Jazz v1.0 - Desenvolvido com ❤️ para automatizar suas conversações
+            Muzza Jazz v1.0 - Desenvolvido com ?? para automatizar suas conversações
           </p>
         </div>
       </main>
@@ -101,3 +101,4 @@ function App() {
 }
 
 export default App;
+

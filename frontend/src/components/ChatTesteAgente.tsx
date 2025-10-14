@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+﻿import { useState, useRef, useEffect } from "react";
 
 type Mensagem = {
   autor: "user" | "bot";
@@ -13,7 +13,7 @@ export default function ChatTesteAgente() {
   const chatRef = useRef<HTMLDivElement>(null);
   const apiUrl = import.meta.env.VITE_API_URL || "https://agente-production-257f.up.railway.app";
 
-  // Scroll automático ao adicionar novas mensagens
+  // Scroll automÃ¡tico ao adicionar novas mensagens
   useEffect(() => {
     if (chatRef.current) {
       chatRef.current.scrollTop = chatRef.current.scrollHeight;
@@ -26,7 +26,7 @@ export default function ChatTesteAgente() {
     // Debug
     console.log("Enviando mensagem:", mensagem);
 
-    // Adiciona a mensagem do usuário no histórico
+    // Adiciona a mensagem do usuÃ¡rio no histÃ³rico
     setHistorico((h) => [...h, { autor: "user", texto: mensagem }]);
     setMensagem("");
     setErro(null);

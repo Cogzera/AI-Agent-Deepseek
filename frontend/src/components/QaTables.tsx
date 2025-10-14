@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { FaTrash } from "react-icons/fa";
 
 type Qa = { pergunta: string; resposta: string };
