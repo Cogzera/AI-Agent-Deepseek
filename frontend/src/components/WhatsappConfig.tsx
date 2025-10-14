@@ -1,18 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FaPlug, FaUnlink } from "react-icons/fa";
 
 type Status = "loading" | "connected" | "disconnected";
+
+type EventEntry = {
+  time: number;
+  type: string;
+  message: string;
+};
 
 export default function WhatsappConfig() {
   const [status, setStatus] = useState<Status>("loading");
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  const pollRef = useRef<number | null>(null);
+
+  const statusPollRef = useRef<number | null>(null);
+  const eventsPollRef = useRef<number | null>(null);
+  const lastEventTimeRef = useRef<number>(0);
+  const autoFetchingRef = useRef(false);
 
   const botApiUrl =
     import.meta.env.VITE_BOT_API_URL || "https://bot-muzza-production-85df.up.railway.app";
 
-  const loadStatus = async () => {
+  const loadStatus = useCallback(async () => {
     try {
       const resp = await fetch(`${botApiUrl}/api/whatsapp/status`);
       const data = await resp.json();
@@ -21,25 +31,19 @@ export default function WhatsappConfig() {
       if (isConnected) {
         setQrCode(null);
       }
+      if (Array.isArray(data.recentEvents) && data.recentEvents.length) {
+        const last = data.recentEvents[data.recentEvents.length - 1];
+        if (typeof last?.time === "number") {
+          lastEventTimeRef.current = Math.max(lastEventTimeRef.current, last.time);
+        }
+      }
     } catch {
       setStatus("disconnected");
     }
-  };
+  }, [botApiUrl]);
 
-  useEffect(() => {
-    loadStatus();
-    pollRef.current = window.setInterval(loadStatus, 6000);
-    return () => {
-      if (pollRef.current) window.clearInterval(pollRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const connect = async () => {
-    setMessage("Gerando QR code. Aguarde alguns segundos...");
-    setQrCode(null);
-
-    const attempt = async (remaining: number) => {
+  const fetchQrCode = useCallback(
+    async (attemptsLeft: number, auto = false): Promise<void> => {
       try {
         const resp = await fetch(`${botApiUrl}/api/whatsapp/qrcode`);
         const data = await resp.json();
@@ -49,24 +53,37 @@ export default function WhatsappConfig() {
           await loadStatus();
           return;
         }
-        if (remaining > 0) {
-          setTimeout(() => attempt(remaining - 1), 2000);
-        } else {
+
+        if (attemptsLeft > 0) {
+          setTimeout(() => {
+            fetchQrCode(attemptsLeft - 1, auto);
+          }, 2000);
+        } else if (!auto) {
           setMessage("Nao foi possivel gerar o QR code agora. Tente novamente.");
         }
       } catch {
-        if (remaining > 0) {
-          setTimeout(() => attempt(remaining - 1), 2000);
-        } else {
+        if (attemptsLeft > 0) {
+          setTimeout(() => {
+            fetchQrCode(attemptsLeft - 1, auto);
+          }, 2000);
+        } else if (!auto) {
           setMessage("Nao foi possivel gerar o QR code. Verifique a conexao.");
         }
       }
-    };
+    },
+    [botApiUrl, loadStatus]
+  );
 
-    attempt(15);
-  };
+  const connect = useCallback(
+    async (auto = false) => {
+      setMessage(auto ? "Novo QR code detectado. Atualizando..." : "Gerando QR code...");
+      setQrCode(null);
+      fetchQrCode(15, auto);
+    },
+    [fetchQrCode]
+  );
 
-  const disconnect = async () => {
+  const disconnect = useCallback(async () => {
     setMessage("");
     setQrCode(null);
     try {
@@ -76,7 +93,55 @@ export default function WhatsappConfig() {
     } catch {
       setMessage("Erro ao desconectar. Verifique a conexao.");
     }
-  };
+  }, [botApiUrl]);
+
+  const pollEvents = useCallback(async () => {
+    try {
+      const since = lastEventTimeRef.current ? `?since=${lastEventTimeRef.current}` : "";
+      const resp = await fetch(`${botApiUrl}/api/whatsapp/events${since}`);
+      const data = await resp.json();
+      const incoming: EventEntry[] = Array.isArray(data.events) ? data.events : [];
+      if (!incoming.length) {
+        return;
+      }
+
+      const latest = incoming[incoming.length - 1];
+      if (typeof latest?.time === "number") {
+        lastEventTimeRef.current = Math.max(lastEventTimeRef.current, latest.time);
+      }
+
+      const hasQrEvent = incoming.some((entry) => entry.type === "qr");
+      const hasConnectedEvent = incoming.some(
+        (entry) => entry.type === "info" && entry.message?.includes("WhatsApp conectado")
+      );
+
+      if (hasConnectedEvent) {
+        loadStatus();
+      }
+
+      if (hasQrEvent && status !== "connected" && !autoFetchingRef.current) {
+        autoFetchingRef.current = true;
+        connect(true).finally(() => {
+          autoFetchingRef.current = false;
+        });
+      }
+    } catch {
+      /* swallow polling errors */
+    }
+  }, [botApiUrl, connect, loadStatus, status]);
+
+  useEffect(() => {
+    loadStatus();
+    pollEvents();
+
+    statusPollRef.current = window.setInterval(loadStatus, 6000);
+    eventsPollRef.current = window.setInterval(pollEvents, 4000);
+
+    return () => {
+      if (statusPollRef.current) window.clearInterval(statusPollRef.current);
+      if (eventsPollRef.current) window.clearInterval(eventsPollRef.current);
+    };
+  }, [loadStatus, pollEvents]);
 
   return (
     <div className="section-card mx-auto mt-6 w-full max-w-md space-y-6 text-center">
@@ -93,7 +158,7 @@ export default function WhatsappConfig() {
             <FaUnlink /> Encerrar sessao
           </button>
         ) : (
-          <button className="btn-qr min-w-[200px]" onClick={connect}>
+          <button className="btn-qr min-w-[200px]" onClick={() => connect(false)}>
             <FaPlug /> Gerar QR code
           </button>
         )}
