@@ -6,10 +6,6 @@ const cors = require('cors');
 const axios = require('axios');
 require('dotenv').config();
 
-const app = express();
-app.use(cors());
-app.use(express.json());
-
 const QR_EXPIRATION_MS = 2 * 60 * 1000;
 const INIT_RETRY_DELAY_MS = 5000;
 const MAX_EVENTS = 100;
