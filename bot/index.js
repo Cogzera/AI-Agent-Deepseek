@@ -119,8 +119,8 @@ const attachClientEvents = (instance) => {
     scheduleRestart();
   });
 
-  instance.on('message', async (msg) => {
-    if (msg.fromMe || !msg.body) {
+  const handleIncomingMessage = async (msg) => {
+    if (!msg || msg.fromMe || !msg.body) {
       return;
     }
 
@@ -133,13 +133,18 @@ const attachClientEvents = (instance) => {
 
       pushEvent('info', 'Encaminhando pergunta para backend', {
         to: backendUrl,
-        from: msg.from
+        from: msg.from,
+        preview: msg.body.slice(0, 80)
       });
 
-      const response = await axios.post(`${backendUrl}/ask`, {
-        pergunta: msg.body,
-        session_id: `whatsapp_${msg.from}`
-      });
+      const response = await axios.post(
+        `${backendUrl}/ask`,
+        {
+          pergunta: msg.body,
+          session_id: `whatsapp_${msg.from}`
+        },
+        { timeout: 15000 }
+      );
 
       const resposta = response.data?.resposta;
       if (resposta) {
@@ -155,7 +160,10 @@ const attachClientEvents = (instance) => {
       });
       await msg.reply('Desculpe, ocorreu um erro ao buscar a resposta.');
     }
-  });
+  };
+
+  instance.on('message', handleIncomingMessage);
+  instance.on('message_create', handleIncomingMessage);
 };
 
 const clearRestartTimeout = () => {

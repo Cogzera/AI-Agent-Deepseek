@@ -19,7 +19,13 @@ export default function Login({ onLogin }: Props) {
     await new Promise((res) => setTimeout(res, 600));
 
     // Troque por sua regra/API real!
-    if (email === "admin@muzza.com" && password === "muzza123") {
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPassword = password.trim();
+
+    if (
+      normalizedPassword === "muzza123" &&
+      (normalizedEmail === "admin@muzza.com" || normalizedEmail === "muzza@admin.com")
+    ) {
       onLogin("token-fake");
     } else {
       setError("E-mail ou senha incorretos.");
