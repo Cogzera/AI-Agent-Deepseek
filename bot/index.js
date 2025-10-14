@@ -20,6 +20,7 @@ let qrGeneratedAt = 0;
 let connected = false;
 let initializing = false;
 let restartTimeout = null;
+let restartAttempts = 0;
 const events = [];
 
 const pushEvent = (type, message, meta) => {
@@ -49,7 +50,18 @@ const createClient = () =>
     authStrategy: new LocalAuth(),
     puppeteer: {
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--single-process',
+        '--no-zygote',
+        '--no-first-run',
+        '--disable-software-rasterizer',
+        '--disable-extensions',
+        '--disable-session-crashed-bubble'
+      ]
     }
   });
 
@@ -76,6 +88,7 @@ const attachClientEvents = (instance) => {
     qrCodeBase64 = '';
     qrGeneratedAt = 0;
     initializing = false;
+    restartAttempts = 0;
     pushEvent('info', 'WhatsApp conectado');
   });
 
@@ -84,6 +97,7 @@ const attachClientEvents = (instance) => {
     qrCodeBase64 = '';
     qrGeneratedAt = 0;
     initializing = false;
+    restartAttempts = 0;
     pushEvent('info', 'Sessao autenticada com sucesso');
   });
 
@@ -153,6 +167,7 @@ const clearRestartTimeout = () => {
 
 const recreateClient = async () => {
   clearRestartTimeout();
+  initializing = false;
 
   if (client) {
     try {
@@ -169,13 +184,18 @@ const recreateClient = async () => {
 
 const scheduleRestart = (delay = INIT_RETRY_DELAY_MS) => {
   clearRestartTimeout();
-  pushEvent('warn', 'Agendando reinicio do cliente', { delayMs: delay });
+  restartAttempts += 1;
+  const computedDelay = Math.min(delay * restartAttempts, 60000);
+  pushEvent('warn', 'Agendando reinicio do cliente', {
+    delayMs: computedDelay,
+    attempt: restartAttempts
+  });
 
   restartTimeout = setTimeout(async () => {
     initializing = false;
     await recreateClient();
     startClient();
-  }, delay);
+  }, computedDelay);
 };
 
 const startClient = () => {
@@ -189,7 +209,7 @@ const startClient = () => {
   }
 
   initializing = true;
-  pushEvent('info', 'Inicializando cliente WhatsApp...');
+  pushEvent('info', 'Inicializando cliente WhatsApp...', { attempt: restartAttempts + 1 });
 
   client.initialize().catch((error) => {
     initializing = false;
