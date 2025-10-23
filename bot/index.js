@@ -127,11 +127,7 @@ const attachClientEvents = (instance) => {
         ? rawBackendUrl
         : `https://${rawBackendUrl}`;
 
-      pushEvent('info', 'Encaminhando pergunta para backend', {
-        to: backendUrl,
-        from: msg.from,
-        preview: msg.body.slice(0, 80)
-      });
+
 
       const response = await axios.post(
         `${backendUrl}/ask`,
@@ -145,7 +141,7 @@ const attachClientEvents = (instance) => {
       const resposta = response.data?.resposta;
       if (resposta) {
         await msg.reply(resposta);
-        pushEvent('info', 'Resposta enviada para contato', { to: msg.from });
+
       } else {
         await msg.reply('Desculpe, nao encontrei uma resposta para isso.');
         pushEvent('warn', 'Resposta vazia recebida do backend', { to: msg.from });
