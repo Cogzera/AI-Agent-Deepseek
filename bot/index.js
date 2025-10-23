@@ -223,6 +223,11 @@ const startClient = () => {
 // Inicializa client na carga
 recreateClient().then(startClient);
 
+// Criar app Express
+const app = express();
+app.use(cors());
+app.use(express.json());
+
 app.get('/api/whatsapp/status', (req, res) => {
   res.json({
     connected,
