@@ -41,38 +41,54 @@ const pushEvent = (type, message, meta) => {
   }
 };
 
-const createClient = () =>
-  new Client({
-    authStrategy: new LocalAuth(),
-    puppeteer: {
-      headless: true,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-        '--disable-web-security',
-        '--disable-features=VizDisplayCompositor',
-        '--disable-background-timer-throttling',
-        '--disable-backgrounding-occluded-windows',
-        '--disable-renderer-backgrounding',
-        '--disable-field-trial-config',
-        '--disable-hang-monitor',
-        '--disable-ipc-flooding-protection',
-        '--disable-prompt-on-repost',
-        '--disable-sync',
-        '--force-color-profile=srgb',
-        '--metrics-recording-only',
-        '--no-first-run',
-        '--enable-automation',
-        '--password-store=basic',
-        '--use-mock-keychain',
-        '--single-process',
-        '--memory-pressure-off'
-      ],
-      timeout: 60000
-    }
+const createClient = () => {
+  // Configuração ultra-leve para Railway
+  const puppeteerOptions = {
+    headless: 'new',
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox', 
+      '--disable-dev-shm-usage',
+      '--disable-accelerated-2d-canvas',
+      '--no-first-run',
+      '--no-zygote',
+      '--single-process',
+      '--disable-gpu',
+      '--disable-audio-output',
+      '--disable-background-networking',
+      '--disable-background-timer-throttling',
+      '--disable-client-side-phishing-detection',
+      '--disable-default-apps',
+      '--disable-extensions',
+      '--disable-hang-monitor',
+      '--disable-popup-blocking',
+      '--disable-prompt-on-repost',
+      '--disable-sync',
+      '--disable-translate',
+      '--disable-web-security',
+      '--metrics-recording-only',
+      '--no-default-browser-check',
+      '--safebrowsing-disable-auto-update',
+      '--enable-automation',
+      '--password-store=basic',
+      '--use-mock-keychain',
+      '--disable-blink-features=AutomationControlled',
+      '--memory-pressure-off',
+      '--max_old_space_size=512'
+    ],
+    timeout: 120000,
+    ignoreDefaultArgs: ['--disable-extensions'],
+    handleSIGINT: false,
+    handleSIGTERM: false,
+    handleSIGHUP: false
+  };
+
+  return new Client({
+    authStrategy: new LocalAuth({ dataPath: './wwebjs_auth' }),
+    puppeteer: puppeteerOptions,
+    qrMaxRetries: 3
   });
+};
 
 const attachClientEvents = (instance) => {
   instance.on('qr', (qr) => {
@@ -207,7 +223,17 @@ const recreateClient = async () => {
 const scheduleRestart = (delay = INIT_RETRY_DELAY_MS) => {
   clearRestartTimeout();
   restartAttempts += 1;
-  const computedDelay = Math.min(delay * restartAttempts, 60000);
+  
+  // Se muitas tentativas falharam, desabilitar temporariamente
+  if (restartAttempts > 10) {
+    pushEvent('error', 'Muitas tentativas falharam, desabilitando WhatsApp temporariamente');
+    connected = false;
+    initializing = false;
+    client = null;
+    return;
+  }
+  
+  const computedDelay = Math.min(delay * restartAttempts, 120000); // Max 2 min
   pushEvent('warn', 'Agendando reinicio do cliente', {
     delayMs: computedDelay,
     attempt: restartAttempts
@@ -251,12 +277,16 @@ app.use(cors());
 app.use(express.json());
 
 app.get('/api/whatsapp/status', (req, res) => {
+  const isDisabled = restartAttempts > 10;
   res.json({
     connected,
     initializing,
     hasQr: Boolean(qrCodeBase64),
     qrGeneratedAt,
-    recentEvents: events.slice(-10)
+    restartAttempts,
+    disabled: isDisabled,
+    recentEvents: events.slice(-10),
+    message: isDisabled ? 'WhatsApp desabilitado devido a muitas falhas' : 'Normal'
   });
 });
 
