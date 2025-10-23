@@ -51,13 +51,26 @@ const createClient = () =>
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
         '--disable-gpu',
-        '--single-process',
-        '--no-zygote',
+        '--disable-web-security',
+        '--disable-features=VizDisplayCompositor',
+        '--disable-background-timer-throttling',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
+        '--disable-field-trial-config',
+        '--disable-hang-monitor',
+        '--disable-ipc-flooding-protection',
+        '--disable-prompt-on-repost',
+        '--disable-sync',
+        '--force-color-profile=srgb',
+        '--metrics-recording-only',
         '--no-first-run',
-        '--disable-software-rasterizer',
-        '--disable-extensions',
-        '--disable-session-crashed-bubble'
-      ]
+        '--enable-automation',
+        '--password-store=basic',
+        '--use-mock-keychain',
+        '--single-process',
+        '--memory-pressure-off'
+      ],
+      timeout: 60000
     }
   });
 
@@ -178,6 +191,15 @@ const recreateClient = async () => {
     }
   }
 
+  // Limpar estado
+  client = null;
+  qrCodeBase64 = '';
+  qrGeneratedAt = 0;
+  connected = false;
+  
+  // Aguardar um pouco antes de recriar
+  await new Promise(resolve => setTimeout(resolve, 2000));
+  
   client = createClient();
   attachClientEvents(client);
 };
@@ -288,6 +310,43 @@ app.post('/api/whatsapp/logout', async (req, res) => {
     return res.json({ ok: true });
   } catch (error) {
     pushEvent('error', 'Erro no logout', {
+      error: error?.message || String(error)
+    });
+    return res.status(500).json({ ok: false, error: error?.message || String(error) });
+  }
+});
+
+app.post('/api/whatsapp/reset', async (req, res) => {
+  try {
+    clearRestartTimeout();
+    restartAttempts = 0;
+    
+    if (client) {
+      try {
+        await client.destroy();
+      } catch (err) {
+        // Ignorar erros na destruição
+      }
+    }
+    
+    // Reset completo
+    client = null;
+    qrCodeBase64 = '';
+    qrGeneratedAt = 0;
+    connected = false;
+    initializing = false;
+    
+    pushEvent('info', 'Reset completo executado');
+    
+    // Recriar após delay
+    setTimeout(async () => {
+      await recreateClient();
+      startClient();
+    }, 3000);
+    
+    return res.json({ ok: true, message: 'Reset completo executado' });
+  } catch (error) {
+    pushEvent('error', 'Erro no reset', {
       error: error?.message || String(error)
     });
     return res.status(500).json({ ok: false, error: error?.message || String(error) });
