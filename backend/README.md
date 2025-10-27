@@ -1,77 +1,161 @@
-# Muzza Jazz - Agente Inteligente
+# 🔧 Backend - Sistema de Chatbot
 
-Sistema completo de chatbot com IA para automatizar conversações via WhatsApp e painel administrativo web.
+> **API FastAPI para o sistema de chatbot inteligente**
+
+Este é o backend do sistema de chatbot, construído com FastAPI e integração com APIs de IA.
 
 ## 🚀 Funcionalidades
 
-- **Painel Administrativo** - Interface web elegante para gerenciar o bot
+- **API REST** - Endpoints para comunicação com frontend e bot
+- **Engine de IA** - Integração com DeepSeek API
+- **Gerenciamento de Sessões** - Controle de conversas por usuário
 - **Base de Conhecimento** - Sistema de perguntas e respostas
-- **Integração WhatsApp** - Bot automatizado para WhatsApp
-- **IA Avançada** - Powered by DeepSeek API
-- **Chat de Teste** - Teste o bot diretamente no painel
+- **Configuração Dinâmica** - Prompts personalizáveis em tempo real
+- **CORS** - Configurado para múltiplos domínios
 
 ## 🛠️ Tecnologias
 
-### Backend
-- **FastAPI** - API REST moderna
+- **FastAPI** - Framework web moderno e rápido
 - **LlamaIndex** - Framework para aplicações LLM
-- **DeepSeek API** - Modelo de IA avançado
-- **Pandas** - Manipulação de dados
+- **DeepSeek API** - Modelo de IA conversacional
+- **Pandas** - Manipulação de dados CSV
+- **Python-dotenv** - Gerenciamento de variáveis de ambiente
+- **Uvicorn** - Servidor ASGI de alta performance
 
-### Frontend
-- **React + TypeScript** - Interface moderna
-- **Tailwind CSS** - Estilização elegante
-- **Vite** - Build tool rápido
+## 📦 Instalação
 
-### Bot WhatsApp
-- **whatsapp-web.js** - Integração WhatsApp
-- **Puppeteer** - Automação do navegador
+### Pré-requisitos
+- Python 3.8+
+- Conta DeepSeek API
 
-## 🔧 Configuração
+### Configuração
+```bash
+# Instalar dependências
+pip install -r requirements.txt
 
-### Variáveis de Ambiente (Railway)
-```env
-DEEPSEEK_API_KEY=sua_chave_deepseek
-OPENAI_API_KEY=sua_chave_openai_backup
+# Configurar variáveis de ambiente
+cp .env.example .env
+# Edite o arquivo .env com suas chaves
+
+# Iniciar servidor
+python main.py
 ```
 
-### Credenciais de Login
-- **Email:** `admin@muzza.com`
-- **Senha:** `muzza123`
+### Variáveis de Ambiente
+```env
+DEEPSEEK_API_KEY=sua_chave_deepseek_aqui
+OPENAI_API_KEY=sua_chave_backup_opcional
+PORT=8000
+```
 
-## 📦 Deploy
+## 🔗 Endpoints Principais
 
-### Railway (Backend)
-1. Conecte este repositório ao Railway
-2. Configure as variáveis de ambiente
-3. Deploy automático
+### Saúde do Sistema
+- `GET /` - Health check
 
-### Hostinger (Frontend)
-1. Execute `npm run build` na pasta `frontend`
-2. Suba os arquivos da pasta `dist/` para o servidor
-3. Inclua o arquivo `Naga.png` na raiz
+### IA e Conversação
+- `POST /ask` - Enviar pergunta para IA
+- `POST /reload` - Recarregar engine
 
-## 🎨 Design
+### Configuração
+- `GET /api/prompt` - Obter prompt atual
+- `POST /api/prompt` - Atualizar prompt
+- `POST /api/force-barbearia-prompt` - Aplicar prompt pré-configurado
 
-- **Cores principais:** #1790A7, #000000, #FFFFFF
-- **Design responsivo** para mobile e desktop
-- **Animações suaves** e interface moderna
-- **Logo personalizada** Muzza Jazz
+### Debug
+- `GET /debug/memory-prompt` - Visualizar prompt em memória
+- `POST /debug/test-response` - Testar resposta
 
-## 📱 Uso
+## 📊 Estrutura de Arquivos
 
-1. **Acesse o painel** administrativo
-2. **Gerencie perguntas** e respostas
-3. **Configure o WhatsApp** bot
-4. **Teste o agente** no chat integrado
-5. **Monitore conversas** em tempo real
+```
+backend/
+├── data/                   # Base de conhecimento
+│   ├── base.csv           # Perguntas e respostas
+│   ├── prompt.txt         # Prompt padrão
+│   └── qa_log.csv         # Log de conversas
+├── main.py                # Servidor principal
+├── qa_engine.py           # Engine de IA
+├── qa_crud.py             # CRUD para Q&A
+├── loader.py              # Carregador de dados
+├── requirements.txt       # Dependências
+├── .env.example          # Exemplo de variáveis
+├── Procfile              # Configuração Railway
+└── railway.json          # Configuração Railway
+```
+
+## 🔧 Configuração Avançada
+
+### Personalização do Prompt
+O sistema permite configuração dinâmica do prompt através do endpoint `/api/prompt`. O prompt é mantido em memória para performance.
+
+### Sistema de Sessões
+- Cada conversa tem um `session_id` único
+- Histórico limitado a 10 mensagens por sessão
+- Cache limpo automaticamente ao atualizar prompt
+
+### Integração com IA
+- Suporte primário: DeepSeek API
+- Fallback: OpenAI API (opcional)
+- Timeout configurável para requisições
+- Tratamento de erros robusto
+
+## 🚀 Deploy
+
+### Railway
+```bash
+# Conectar ao Railway
+railway login
+railway init
+
+# Configurar variáveis
+railway variables set DEEPSEEK_API_KEY=sua_chave
+
+# Deploy
+railway up
+```
+
+### Docker
+```bash
+# Build
+docker build -t chatbot-backend .
+
+# Run
+docker run -p 8000:8000 -e DEEPSEEK_API_KEY=sua_chave chatbot-backend
+```
+
+## 🧪 Testes
+
+```bash
+# Instalar dependências de teste
+pip install pytest pytest-cov
+
+# Executar testes
+pytest
+
+# Com coverage
+pytest --cov=.
+```
+
+## 📝 Logs
+
+O sistema registra:
+- Requisições recebidas
+- Respostas da IA
+- Erros e exceções
+- Atualizações de configuração
 
 ## 🔒 Segurança
 
-- Login protegido por credenciais
+- Validação de entrada com Pydantic
+- CORS configurado adequadamente
 - API keys em variáveis de ambiente
-- Validação de dados no backend
+- Rate limiting (recomendado para produção)
+
+## 🤝 Contribuindo
+
+Veja [CONTRIBUTING.md](../CONTRIBUTING.md) para diretrizes de contribuição.
 
 ---
 
-**© 2025 Muzza Jazz - Todos os direitos reservados**
+**Parte do projeto [Sistema de Chatbot](../README.md)**

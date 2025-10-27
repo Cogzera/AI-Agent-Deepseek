@@ -1,0 +1,64 @@
+{
+  "name": "chatbot-ai-system",
+  "version": "1.0.0",
+  "description": "Sistema completo de chatbot inteligente com painel administrativo web e integração WhatsApp",
+  "main": "index.js",
+  "scripts": {
+    "install:all": "npm run install:backend && npm run install:frontend && npm run install:bot",
+    "install:backend": "cd backend && pip install -r requirements.txt",
+    "install:frontend": "cd frontend && npm install",
+    "install:bot": "cd bot && npm install",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:bot\"",
+    "dev:backend": "cd backend && python main.py",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:bot": "cd bot && npm run dev",
+    "build": "npm run build:frontend",
+    "build:frontend": "cd frontend && npm run build",
+    "start": "npm run start:backend",
+    "start:backend": "cd backend && python main.py",
+    "start:frontend": "cd frontend && npm run preview",
+    "start:bot": "cd bot && npm start",
+    "test": "npm run test:backend && npm run test:frontend && npm run test:bot",
+    "test:backend": "cd backend && python -m pytest",
+    "test:frontend": "cd frontend && npm test",
+    "test:bot": "cd bot && npm test",
+    "lint": "npm run lint:frontend",
+    "lint:frontend": "cd frontend && npm run lint",
+    "docker:build": "docker-compose build",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seu-usuario/chatbot-ai-system.git"
+  },
+  "keywords": [
+    "chatbot",
+    "whatsapp",
+    "ai",
+    "deepseek",
+    "fastapi",
+    "react",
+    "typescript",
+    "nodejs",
+    "python",
+    "automation",
+    "customer-service",
+    "llm",
+    "conversational-ai"
+  ],
+  "author": "Seu Nome <seu.email@exemplo.com>",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/seu-usuario/chatbot-ai-system/issues"
+  },
+  "homepage": "https://github.com/seu-usuario/chatbot-ai-system#readme",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "python": ">=3.8.0"
+  }
+}
